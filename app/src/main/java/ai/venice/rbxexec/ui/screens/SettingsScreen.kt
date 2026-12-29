@@ -3,8 +3,9 @@ package ai.venice.rbxexec.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,17 +20,19 @@ private val MODELS = listOf("venice-uncensored", "qwen3-235b", "deepseek-v3.1")
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
-    Column(Modifier.fillMaxSize().padding(14.dp).verticalScroll(rememberScrollStateImpl())) {
+    Column(
+        Modifier.fillMaxSize().padding(14.dp).verticalScroll(rememberScrollState())
+    ) {
         Section("AI")
         OutlinedTextField(
-            value = vm.apiKey, onValueChange = { vm.setKey(it) },
+            value = vm.apiKey,
+            onValueChange = { vm.setKey(it) },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Venice API key") }, singleLine = true
+            label = { Text("Venice API key") },
+            singleLine = true
         )
         Spacer(Modifier.height(8.dp))
-        Row {
-            Button(onClick = { vm.checkKey() }, enabled = !vm.busy) { Text("Tes key") }
-        }
+        Button(onClick = { vm.checkKey() }, enabled = !vm.busy) { Text("Tes key") }
         Spacer(Modifier.height(14.dp))
         Text("model", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         MODELS.forEach { m ->
@@ -44,8 +47,10 @@ fun SettingsScreen(vm: MainViewModel) {
 
         Spacer(Modifier.height(18.dp))
         Section("Editor")
-        Text("ukuran font ${vm.fontSize.toInt()} sp", fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "ukuran font ${vm.fontSize.toInt()} sp", fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Slider(
             value = vm.fontSize, onValueChange = { vm.setFont(it) },
             valueRange = 10f..22f, steps = 11
@@ -71,14 +76,18 @@ fun SettingsScreen(vm: MainViewModel) {
             Text("auto attach saat run", fontSize = 12.sp)
         }
         Spacer(Modifier.height(8.dp))
-        Text("status: ${if (vm.hasRoot) "root ok" else "belum root"}",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "status: ${if (vm.hasRoot) "root ok" else "belum root"}",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(30.dp))
     }
 }
 
 @Composable
 private fun Section(t: String) {
-    Text(t, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(bottom = 8.dp))
+    Text(
+        t, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
 }
