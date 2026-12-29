@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -13,7 +14,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
-        ndk { abiFilters += "arm64-v8a" }   // wajib 64-bit, jangan v7a
+        ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
                 cppFlags += listOf("-std=c++20", "-fno-exceptions", "-fno-rtti", "-O2")
@@ -22,35 +23,36 @@ android {
         }
     }
 
-    externalNativeBuild {
-        cmake { path = file("src/main/cpp/CMakeLists.txt") }
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
+
+    buildFeatures { compose = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = "17" }
+
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     buildTypes {
+        debug { isMinifyEnabled = false }
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-    }
-
-    signingConfigs {
-        create("release") {
-            storeFile = file("../keystore.jks")
-            storePassword = System.getenv("KEYSTORE_PASS") ?: "android"
-            keyAlias = "rbxexec"
-            keyPassword = System.getenv("KEY_PASS") ?: "android"
-        }
-    }
-
-    packaging {
-        jniLibs { useLegacyPackaging = true }  // biar .so ke-extract, bisa di-copy
     }
 }
 
 dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.0")
     implementation("com.github.topjohnwu.libsu:core:5.2.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.activity:activity-compose:1.9.0")
-    implementation("androidx.compose.material3:material3:1.2.1")
 }
