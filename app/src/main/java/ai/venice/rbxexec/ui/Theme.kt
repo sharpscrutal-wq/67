@@ -9,21 +9,22 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFF22D3EE),
-    onPrimary = Color(0xFF00201F),
-    background = Color(0xFF080A0D),
-    surface = Color(0xFF0E1216),
-    surfaceVariant = Color(0xFF171D23),
-    onSurface = Color(0xFFE4E9EE),
-    onSurfaceVariant = Color(0xFF8A96A3),
-    error = Color(0xFFFF6B6B)
-)
-
-private val Type = Typography(
-    bodyMedium = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)
-)
-
 @Composable
-fun RbxExecTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = Dark, typography = Type, content = content)
+fun RbxExecTheme(accent: Long, content: @Composable () -> Unit) {
+    val scheme = darkColorScheme(
+        primary = Color(accent),
+        onPrimary = Color(0xFF00120F),
+        background = Color(0xFF07090C),
+        surface = Color(0xFF0D1116),
+        surfaceVariant = Color(0xFF161C23),
+        onSurface = Color(0xFFE4E9EE),
+        onSurfaceVariant = Color(0xFF8693A0),
+        error = Color(0xFFFF6B6B),
+        outline = Color(0xFF26303A)
+    )
+    MaterialTheme(
+        colorScheme = scheme,
+        typography = Typography(bodyMedium = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)),
+        content = content
+    )
+}
