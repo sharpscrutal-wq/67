@@ -11,6 +11,17 @@
 #define LOG(...) __android_log_print(ANDROID_LOG_INFO, "RbxPayload", __VA_ARGS__)
 #define SCRIPT "/data/local/tmp/rbxexec.lua"
 
+// ===== ISI DARI docs/OFFSETS.md =====
+constexpr uintptr_t OFF_THROW     = 0x0;   // ganti
+constexpr uintptr_t OFF_LUAU_LOAD = 0x0;   // ganti
+constexpr uintptr_t OFF_PCALL     = 0x0;   // ganti
+
+// 4 byte pertama tiap fungsi, dari Ghidra. Penjaga versi.
+static const uint8_t MAGIC_THROW[4]     = { 0, 0, 0, 0 };
+static const uint8_t MAGIC_LOAD[4]      = { 0, 0, 0, 0 };
+static const uint8_t MAGIC_PCALL[4]     = { 0, 0, 0, 0 };
+// =====================================
+
 using LuaState = void*;
 using ThrowFn  = void (*)(LuaState, int);
 using LoadFn   = int (*)(LuaState, const char*, const char*, size_t, int);
@@ -20,6 +31,28 @@ static ThrowFn  orig_throw;
 static LoadFn   luau_load;
 static PcallFn  lua_pcall;
 static uint8_t* g_tramp;
+
+static uintptr_t find_base() {
+    FILE* f = fopen("/proc/self/maps", "r");
+    if (!f) return 0;
+    char line[512];
+    uintptr_t base = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (strstr(line, "libroblox.so") && strstr(line, "r-xp")) {
+            base = (uintptr_t)strtoull(line, nullptr, 16);
+            break;
+        }
+    }
+    fclose(f);
+    return base;
+}
+
+static bool matches(uintptr_t addr, const uint8_t* magic) {
+    bool any = false;
+    for (int i = 0; i < 4; i++) if (magic[i]) any = true;
+    if (!any) return true;   // magic belum diisi
+    return memcmp((void*)addr, magic, 4) == 0;
+}
 
 static void run_file(LuaState L) {
     int fd = open(SCRIPT, O_RDONLY);
@@ -40,47 +73,51 @@ static void hook_throw(LuaState L, int code) {
 }
 
 static void* entry(void*) {
-    void* rb = dlopen("libroblox.so", RTLD_NOW);
-    if (!rb) { LOG("libroblox gagal"); return nullptr; }
+    uintptr_t base = find_base();
+    if (!base) { LOG("libroblox tidak ketemu, Roblox jalan?"); return nullptr; }
 
-    uint8_t* base = (uint8_t*)dlsym(rb, "luau_execute");
-    luau_load = (LoadFn)dlsym(rb, "luau_load");
-    lua_pcall = (PcallFn)dlsym(rb, "lua_pcall");
-
-    // tanpa dlsym: isi offset dari dump versi APK yang kamu pakai
-    if (!luau_load) { LOG("luau_load belum di-offset"); return nullptr; }
-    if (!lua_pcall) { LOG("lua_pcall belum di-offset"); return nullptr; }
-    if (!base) { LOG("base belum di-offset"); return nullptr; }
-
-    // cari luaD_throw lewat pola prolog (verifikasi manual per versi)
-    uint8_t* throw_fn = base;
-    for (size_t i = 0; i < 0x20000; i++) {
-        if (throw_fn[i] == 0xFD && throw_fn[i + 1] == 0x7B && throw_fn[i + 2] == 0xBF) {
-            throw_fn += i; break;
-        }
+    if (!OFF_THROW || !OFF_LUAU_LOAD || !OFF_PCALL) {
+        LOG("offset masih 0, isi dulu dari docs/OFFSETS.md");
+        return nullptr;
     }
-    LOG("luaD_throw ~ %p", throw_fn);
+
+    uintptr_t a_throw = base + OFF_THROW;
+    uintptr_t a_load  = base + OFF_LUAU_LOAD;
+    uintptr_t a_pcall = base + OFF_PCALL;
+
+    if (!matches(a_throw, MAGIC_THROW) || !matches(a_load, MAGIC_LOAD)
+        || !matches(a_pcall, MAGIC_PCALL)) {
+        LOG("magic mismatch, versi Roblox beda. tidak di-hook.");
+        return nullptr;
+    }
+
+    orig_throw = (ThrowFn)(base + OFF_THROW);
+    luau_load  = (LoadFn)(base + OFF_LUAU_LOAD);
+    lua_pcall  = (PcallFn)(base + OFF_PCALL);
 
     g_tramp = (uint8_t*)mmap(nullptr, 0x1000, PROT_READ | PROT_WRITE | PROT_EXEC,
                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (g_tramp == MAP_FAILED) return nullptr;
+    if (g_tramp == MAP_FAILED) { LOG("tramp gagal"); return nullptr; }
 
-    memcpy(g_tramp, throw_fn, 4);
+    memcpy(g_tramp, (void*)a_throw, 4);
     g_tramp[4] = 0x50; g_tramp[5] = 0x00; g_tramp[6] = 0x00; g_tramp[7] = 0x58; // ldr x16,#8
     g_tramp[8] = 0x00; g_tramp[9] = 0x02; g_tramp[10] = 0x1F; g_tramp[11] = 0xD6; // br x16
-    *(uint64_t*)(g_tramp + 12) = (uint64_t)(throw_fn + 4);
+    *(uint64_t*)(g_tramp + 12) = (uint64_t)(a_throw + 4);
     mprotect(g_tramp, 0x1000, PROT_READ | PROT_EXEC);
-
     orig_throw = (ThrowFn)g_tramp;
 
-    // tulis `b hook_throw` di prolog asli
-    int64_t delta = (int64_t)hook_throw - (int64_t)throw_fn;
+    int64_t delta = (int64_t)(uintptr_t)hook_throw - (int64_t)a_throw;
+    if (delta < -(1 << 27) || delta > (1 << 27)) {
+        LOG("hook terlalu jauh untuk b/branch");
+        return nullptr;
+    }
     uint32_t ins = 0x14000000u | ((uint32_t)((delta >> 2) & 0x03FFFFFF));
-    mprotect((void*)((uint64_t)throw_fn & ~0xFFF), 0x1000, PROT_READ | PROT_WRITE | PROT_EXEC);
-    *(uint32_t*)throw_fn = ins;
-    __builtin___clear_cache((char*)throw_fn, (char*)throw_fn + 4);
+    mprotect((void*)(a_throw & ~(uintptr_t)0xFFF), 0x1000,
+             PROT_READ | PROT_WRITE | PROT_EXEC);
+    *(uint32_t*)a_throw = ins;
+    __builtin___clear_cache((char*)a_throw, (char*)a_throw + 4);
 
-    LOG("hook terpasang");
+    LOG("hook terpasang di %p", (void*)a_throw);
     return nullptr;
 }
 
