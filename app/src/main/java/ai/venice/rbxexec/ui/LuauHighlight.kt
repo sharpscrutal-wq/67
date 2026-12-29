@@ -8,15 +8,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.withStyle
 
 private const val KEYWORDS =
     "local|function|end|if|then|else|elseif|for|while|do|return|break|in|" +
         "repeat|until|and|or|not|export|type|continue|self"
 
 private val TOKEN = Regex(
-    "--[^\n]*" +
-        "|\"([^\"\\\\\n]|\\\\.)*\"" +
-        "|'([^'\\\\\n]|\\\\.)*'" +
+    "--[^\\n]*" +
+        "|\"([^\"\\\\\\n]|\\\\.)*\"" +
+        "|'([^'\\\\\\n]|\\\\.)*'" +
         "|\\[\\[[\\s\\S]*?\\]\\]" +
         "|\\b\\d+(\\.\\d+)?\\b" +
         "|\\b($KEYWORDS)\\b" +
@@ -29,7 +30,7 @@ private val NUMBER = Color(0xFFF0B27A)
 private val KEYWORD = Color(0xFFC792EA)
 
 fun highlightLuau(src: String, accent: Color): AnnotatedString {
-    val out = buildAnnotatedString {
+    return buildAnnotatedString {
         var last = 0
         for (m in TOKEN.findAll(src)) {
             if (m.range.first > last) append(src.substring(last, m.range.first))
@@ -41,14 +42,11 @@ fun highlightLuau(src: String, accent: Color): AnnotatedString {
                 t == "true" || t == "false" || t == "nil" -> SpanStyle(color = NUMBER)
                 else -> SpanStyle(color = accent, fontWeight = FontWeight.Medium)
             }
-            pushStyle(style)
-            append(t)
-            popStyle()
+            withStyle(style) { append(t) }
             last = m.range.last + 1
         }
         if (last < src.length) append(src.substring(last))
     }
-    return out
 }
 
 class LuauHighlight(private val accent: Color) : VisualTransformation {
