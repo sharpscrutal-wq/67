@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <elf.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ptrace.h>
@@ -14,6 +15,7 @@
 #define LOG(...) __android_log_print(ANDROID_LOG_INFO, "RbxExec", __VA_ARGS__)
 #define BRK_INS 0xd4200000u   // brk #0
 
+// aarch64 user_regs_struct: regs[31] (x30 = LR), sp, pc, pstate
 struct Regs { uint64_t x[31], sp, pc, pstate; };
 
 static int g_memfd = -1;
@@ -43,6 +45,7 @@ static uint64_t lib_base(pid_t pid, const char* name) {
 }
 
 static uint64_t sym_in(pid_t pid, uint64_t base, const char* name) {
+    if (!base) return 0;
     Elf64_Ehdr eh{};
     if (!mem_read(pid, base, &eh, sizeof eh)) return 0;
     if (memcmp(eh.e_ident, ELFMAG, 4) != 0) return 0;
@@ -84,12 +87,14 @@ static bool call_fn(pid_t pid, uint64_t fn, uint64_t a0, uint64_t a1,
     Regs save = r;
 
     r.x[0] = a0; r.x[1] = a1; r.x[2] = a2; r.x[3] = a3;
-    r.pc = fn; r.lr = lr;
+    r.pc = fn;
+    r.x[30] = lr;   // x30 = link register
     io.iov_base = &r;
     if (ptrace(PTRACE_SETREGSET, pid, (void*)NT_PRSTATUS, &io) < 0) return false;
 
     ptrace(PTRACE_CONT, pid, nullptr, nullptr);
-    int st = 0; waitpid(pid, &st, 0);
+    int st = 0;
+    waitpid(pid, &st, 0);
 
     iovec ro{&r, sizeof r};
     ptrace(PTRACE_GETREGSET, pid, (void*)NT_PRSTATUS, &ro);
@@ -113,10 +118,11 @@ nativeInject(JNIEnv* env, jobject, jint jpid, jstring jpath) {
     g_memfd = -1;
     uint64_t libc = lib_base(pid, "libc.so");
     uint64_t libdl = lib_base(pid, "libdl.so");
-    if (!libc || !libdl) { ptrace(PTRACE_DETACH, pid, 0, 0); return -3; }
+    if (!libc) { ptrace(PTRACE_DETACH, pid, 0, 0); return -3; }
 
-    uint64_t p_mmap   = sym_in(pid, libc, "mmap");
+    uint64_t p_mmap = sym_in(pid, libc, "mmap");
     uint64_t p_dlopen = sym_in(pid, libdl, "dlopen");
+    if (!p_dlopen) p_dlopen = sym_in(pid, libc, "dlopen");
     if (!p_mmap || !p_dlopen) { ptrace(PTRACE_DETACH, pid, 0, 0); return -4; }
 
     uint64_t page = 0;
