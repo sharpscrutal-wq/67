@@ -1,6 +1,7 @@
 package ai.venice.rbxexec.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,11 +14,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.venice.rbxexec.MainViewModel
+import ai.venice.rbxexec.data.Route
+import ai.venice.rbxexec.ui.LuauHighlight
 
 private const val TEMPLATE = """-- script baru
 local function main()
@@ -32,6 +36,7 @@ fun EditorScreen(vm: MainViewModel) {
     val scroll = rememberScrollState()
     val lines = code.count { it == '\n' } + 1
     val gutterWidth = (lines.toString().length * 8 + 14).dp
+    val accent = MaterialTheme.colorScheme.primary
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -41,13 +46,18 @@ fun EditorScreen(vm: MainViewModel) {
             vm.tabs.forEach { t ->
                 val sel = t.id == vm.activeId
                 Row(
-                    Modifier.clickableRow { vm.activeId = t.id }
-                        .background(if (sel) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                    Modifier.clickable { vm.activeId = t.id }
+                        .background(
+                            if (sel) MaterialTheme.colorScheme.surfaceVariant
+                            else MaterialTheme.colorScheme.surface
+                        )
                         .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(t.name, fontSize = 12.sp, maxLines = 1,
-                        color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        t.name, fontSize = 12.sp, maxLines = 1,
+                        color = if (sel) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     IconButton(onClick = { vm.closeTab(t.id) }, modifier = Modifier.size(24.dp)) {
                         Icon(Icons.Default.Close, "tutup", modifier = Modifier.size(13.dp))
                     }
@@ -71,14 +81,15 @@ fun EditorScreen(vm: MainViewModel) {
             IconButton(onClick = { vm.updateActive("") }, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Default.Clear, "kosongkan", modifier = Modifier.size(16.dp))
             }
-            IconButton(onClick = { vm.prompt = ""; vm.route = ai.venice.rbxexec.data.Route.HUB },
-                modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = { vm.route = Route.HUB }, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Default.Star, "hub", modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.weight(1f))
-            Text("${code.length} char", fontSize = 10.sp,
+            Text(
+                "${code.length} char", fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = 8.dp, top = 10.dp))
+                modifier = Modifier.padding(end = 8.dp, top = 10.dp)
+            )
         }
 
         Row(
@@ -86,11 +97,17 @@ fun EditorScreen(vm: MainViewModel) {
                 .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(topEnd = 12.dp))
                 .padding(vertical = 8.dp)
         ) {
-            Column(Modifier.width(gutterWidth).padding(end = 6.dp), horizontalAlignment = Alignment.End) {
+            Column(
+                Modifier.width(gutterWidth).padding(end = 6.dp),
+                horizontalAlignment = Alignment.End
+            ) {
                 repeat(lines) {
-                    Text("${it + 1}", fontSize = vm.fontSize - 2,
+                    Text(
+                        "${it + 1}",
+                        fontSize = (vm.fontSize - 2).sp,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
             BasicTextField(
@@ -102,11 +119,9 @@ fun EditorScreen(vm: MainViewModel) {
                     fontSize = vm.fontSize.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary)
+                cursorBrush = SolidColor(accent),
+                visualTransformation = LuauHighlight(accent)
             )
         }
     }
 }
-
-private fun Modifier.clickableRow(onClick: () -> Unit) =
-    this.then(Modifier).let { it }
