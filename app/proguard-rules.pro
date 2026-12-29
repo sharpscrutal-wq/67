@@ -1,0 +1,4 @@
+-keep class com.topjohnwu.superuser.** { *; }
+-keep class ai.venice.rbxexec.Injector { native <methods>; }
+-dontwarn okhttp3.**
+-dontwarn org.conscrypt.**
