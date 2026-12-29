@@ -11,7 +11,6 @@ import java.util.concurrent.TimeUnit
 object AiClient {
     private const val URL = "https://api.venice.ai/api/v1/chat/completions"
     private const val MODELS = "https://api.venice.ai/api/v1/models"
-    private const val MODEL = "venice-uncensored"
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -32,10 +31,10 @@ object AiClient {
         http.newCall(req).execute().use { if (!it.isSuccessful) error("HTTP ${it.code}") }
     }
 
-    fun generate(prompt: String, key: String): String {
+    fun generate(prompt: String, key: String, model: String = "venice-uncensored"): String {
         require(key.isNotBlank()) { "API key kosong" }
         val body = JSONObject().apply {
-            put("model", MODEL)
+            put("model", model.ifBlank { "venice-uncensored" })
             put("temperature", 0.2)
             put("max_tokens", 2048)
             put("messages", JSONArray().apply {
