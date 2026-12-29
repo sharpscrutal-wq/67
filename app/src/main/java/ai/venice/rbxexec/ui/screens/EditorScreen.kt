@@ -15,12 +15,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.venice.rbxexec.MainViewModel
 import ai.venice.rbxexec.data.Route
+import ai.venice.rbxexec.ui.LUAU_API
 import ai.venice.rbxexec.ui.LuauHighlight
 
 private const val TEMPLATE = """-- script baru
@@ -30,13 +33,35 @@ end
 task.spawn(main)
 """
 
+private val WORD = Regex("[A-Za-z_][A-Za-z0-9_.:]*$")
+
 @Composable
 fun EditorScreen(vm: MainViewModel) {
-    val code = vm.active?.code.orEmpty()
+    var field by remember(vm.activeId) {
+        mutableStateOf(TextFieldValue(vm.active?.code.orEmpty()))
+    }
     val scroll = rememberScrollState()
-    val lines = code.count { it == '\n' } + 1
-    val gutterWidth = (lines.toString().length * 8 + 14).dp
     val accent = MaterialTheme.colorScheme.primary
+
+    val text = field.text
+    val lines = text.count { it == '\n' } + 1
+    val gutterWidth = (lines.toString().length * 8 + 14).dp
+
+    val prefix = remember(field.selection, text) {
+        WORD.find(text.take(field.selection.start))?.value
+    }
+    val suggestions = remember(prefix) {
+        if (prefix.isNullOrEmpty()) emptyList()
+        else LUAU_API.filter { it.startsWith(prefix, true) && it != prefix }.take(8)
+    }
+
+    fun accept(word: String) {
+        val p = prefix ?: return
+        val start = field.selection.start - p.length
+        val next = text.replaceRange(start, field.selection.start, word)
+        field = TextFieldValue(next, TextRange(start + word.length))
+        vm.updateActive(next)
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -75,10 +100,15 @@ fun EditorScreen(vm: MainViewModel) {
             IconButton(onClick = { vm.saveActive() }, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Default.Check, "simpan", modifier = Modifier.size(16.dp))
             }
-            IconButton(onClick = { vm.newTab(TEMPLATE) }, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = {
+                vm.newTab(TEMPLATE)
+            }, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Default.Create, "template", modifier = Modifier.size(16.dp))
             }
-            IconButton(onClick = { vm.updateActive("") }, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = {
+                vm.updateActive("")
+                field = TextFieldValue("")
+            }, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Default.Clear, "kosongkan", modifier = Modifier.size(16.dp))
             }
             IconButton(onClick = { vm.route = Route.HUB }, modifier = Modifier.size(34.dp)) {
@@ -86,10 +116,26 @@ fun EditorScreen(vm: MainViewModel) {
             }
             Spacer(Modifier.weight(1f))
             Text(
-                "${code.length} char", fontSize = 10.sp,
+                "${text.length} char", fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 8.dp, top = 10.dp)
             )
+        }
+
+        if (suggestions.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                suggestions.forEach { s ->
+                    SuggestionChip(
+                        onClick = { accept(s) },
+                        label = { Text(s, fontSize = 11.sp, fontFamily = FontFamily.Monospace) }
+                    )
+                }
+            }
         }
 
         Row(
@@ -111,8 +157,8 @@ fun EditorScreen(vm: MainViewModel) {
                 }
             }
             BasicTextField(
-                value = code,
-                onValueChange = { vm.updateActive(it) },
+                value = field,
+                onValueChange = { field = it; vm.updateActive(it.text) },
                 modifier = Modifier.weight(1f).padding(end = 10.dp),
                 textStyle = TextStyle(
                     fontFamily = FontFamily.Monospace,
