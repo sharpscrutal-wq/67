@@ -16,12 +16,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.venice.rbxexec.MainViewModel
+import ai.venice.rbxexec.data.LogLevel
 
 @Composable
 fun ExecScreen(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val log by vm.log.collectAsState()
-    val root by vm.hasRoot.collectAsState()
+    val accent = Color(vm.accent)
+    val rows = vm.log.map { (it.level == LogLevel.ERROR) to "[${it.level.tag}] ${it.text}" }
 
     LaunchedEffect(Unit) { vm.refreshRoot() }
 
@@ -36,14 +37,14 @@ fun ExecScreen(vm: MainViewModel) {
                     color = MaterialTheme.colorScheme.onSurface)
                 AssistChip(
                     onClick = { vm.refreshRoot() },
-                    label = { Text(if (root) "root OK" else "root belum") },
+                    label = { Text(if (vm.hasRoot) "root OK" else "root belum") },
                     colors = AssistChipDefaults.assistChipColors(
-                        containerColor = if (root) Color(0xFF10312B) else Color(0xFF3A1414)
+                        containerColor = if (vm.hasRoot) Color(0xFF10312B) else Color(0xFF3A1414)
                     )
                 )
             }
             Button(
-                onClick = { vm.execute() },
+                onClick = { vm.execute(vm.active?.code.orEmpty()) },
                 enabled = !vm.busy,
                 shape = RoundedCornerShape(10.dp)
             ) { Text("Execute", fontFamily = FontFamily.SansSerif) }
@@ -52,15 +53,17 @@ fun ExecScreen(vm: MainViewModel) {
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             when (tab) {
                 0 -> BasicTextField(
-                    value = vm.script,
-                    onValueChange = { vm.script = it },
+                    value = vm.active?.code.orEmpty(),
+                    onValueChange = { vm.updateActive(it) },
                     modifier = Modifier.fillMaxSize()
                         .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
                         .padding(12.dp),
                     textStyle = TextStyle(
-                        fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace, fontSize = vm.fontSize.sp,
                         color = MaterialTheme.colorScheme.onSurface
-                    )
+                    ),
+                    visualTransformation = LuauHighlight(accent),
+                    cursorBrush = SolidColor(accent)
                 )
                 1 -> Column {
                     OutlinedTextField(
@@ -77,8 +80,8 @@ fun ExecScreen(vm: MainViewModel) {
                 }
                 else -> Column {
                     OutlinedTextField(
-                        value = vm.key,
-                        onValueChange = { vm.key = it; ai.venice.rbxexec.KeyStore.apiKey = it },
+                        value = vm.apiKey,
+                        onValueChange = { vm.setKey(it) },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Venice API key") },
                         singleLine = true
@@ -89,7 +92,7 @@ fun ExecScreen(vm: MainViewModel) {
             }
         }
 
-        LogPanel(log, Modifier.fillMaxWidth().height(150.dp))
+        LogPanel(rows, Modifier.fillMaxWidth().height(150.dp))
         NavigationBar {
             NavigationBarItem(tab == 0, { tab = 0 }, icon = {}, label = { Text("Script") })
             NavigationBarItem(tab == 1, { tab = 1 }, icon = {}, label = { Text("AI") })
