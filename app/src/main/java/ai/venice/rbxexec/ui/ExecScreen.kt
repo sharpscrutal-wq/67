@@ -1,7 +1,9 @@
 package ai.venice.rbxexec.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
@@ -11,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toLong
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -18,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.venice.rbxexec.MainViewModel
 import ai.venice.rbxexec.data.LogLevel
+import kotlin.math.roundToInt
+
+private val ACCENTS = listOf(0xFF22D3EE, 0xFFC792EA, 0xFF9CD67A, 0xFFF0B27A, 0xFFFF6B6B)
 
 @Composable
 fun ExecScreen(vm: MainViewModel) {
@@ -80,6 +86,26 @@ fun ExecScreen(vm: MainViewModel) {
                     }
                 }
                 else -> Column {
+                    Text("ukuran font ${vm.fontSize.roundToInt()}",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Slider(
+                        value = vm.fontSize,
+                        onValueChange = { vm.setFont(it) },
+                        valueRange = 11f..20f,
+                        steps = 8
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ACCENTS.forEach { c ->
+                            Box(
+                                Modifier
+                                    .size(26.dp)
+                                    .background(Color(c), CircleShape)
+                                    .clickable { vm.setAccent(c) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
                     OutlinedTextField(
                         value = vm.apiKey,
                         onValueChange = { vm.setKey(it) },
