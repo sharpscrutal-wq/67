@@ -100,7 +100,7 @@ fun ExecScreen(vm: MainViewModel) {
                                 Modifier
                                     .size(26.dp)
                                     .background(Color(c), CircleShape)
-                                    .clickable { vm.setAccent(c) }
+                                    .clickable { vm.applyAccent(c) }
                             )
                         }
                     }
