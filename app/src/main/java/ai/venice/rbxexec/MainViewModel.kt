@@ -177,7 +177,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setKey(v: String) { apiKey = v; KeyStore.apiKey = v }
     fun setModel(v: String) { model = v; Prefs.model = v }
-    fun setFont(v: Float) { fontSize = v; Prefs.font = v }
+    fun setFont(v: Float) { fontSize = v; Prefs.fontSize = v }
     fun setAccent(v: Long) { accent = v; Prefs.accent = v }
     fun setAutoAttach(v: Boolean) { autoAttach = v; Prefs.autoAttach = v }
 
